@@ -40,3 +40,12 @@ This repository is your code.
 
 Then read `setup.md`. It is short, and it covers the two things that go wrong:
 committing a key, and committing a model.
+
+## Image size comparison (W2D3)
+
+| stage | image size |
+|---|---|
+| naive build (full base, cached pip) | 16.5 GB |
+| your slim build | 1.61 GB |
+
+The gap is mostly the full Debian base (python:3.11 vs python:3.11-slim) plus the default CUDA build of torch instead of the CPU-only wheel from --index-url.
