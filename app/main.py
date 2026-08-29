@@ -33,8 +33,23 @@ from schemas import (
 )
 
 MODEL_ID = os.environ.get("MODEL_ID", "Qwen/Qwen2.5-0.5B-Instruct")
+API_KEY = os.environ.get("API_KEY", "")
+MAX_TOKENS = int(os.environ.get("MAX_TOKENS", "256"))
+if not API_KEY:
+    print("WARNING: API_KEY is not set. /v1/* routes are running UNAUTHENTICATED.")
 
 app = FastAPI(title="serving-stack", version="wk2")
+
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+@app.middleware("http")
+async def require_api_key(request: Request, call_next):
+    if API_KEY and request.url.path.startswith("/v1/"):
+        auth = request.headers.get("authorization", "")
+        if auth != f"Bearer {API_KEY}":
+            return JSONResponse(status_code=401, content={"detail": "invalid or missing API key"})
+    return await call_next(request)
 
 # Load once at import time. CPU only this week.
 print(f"loading {MODEL_ID} on cpu ...")
@@ -117,6 +132,9 @@ def chat_completions(req: ChatCompletionRequest) -> ChatCompletionResponse:
     Generation blocks the event loop this week. That is acceptable: week 3's
     engine owns concurrency. Name it, do not solve it here.
     """
+    if req.max_tokens > MAX_TOKENS:
+        req.max_tokens = MAX_TOKENS
+
     input_ids = tokenizer.apply_chat_template(
         [m.model_dump() for m in req.messages],
         add_generation_prompt=True, return_tensors="pt")
